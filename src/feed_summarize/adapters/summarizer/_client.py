@@ -2,6 +2,9 @@ from typing import Protocol
 
 import httpx
 
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+
 
 class LLMClient(Protocol):
     """Protocol for a text completion client."""
@@ -9,20 +12,24 @@ class LLMClient(Protocol):
     def complete(self, prompt: str) -> str: ...
 
 
-class GeminiClient:
-    """LLM client backed by the Gemini API (OpenAI-compatible endpoint)."""
+class OpenAICompatibleClient:
+    """LLM client for any OpenAI-compatible API endpoint.
 
-    _BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+    Works with Groq, Gemini, Together AI, and any other provider that
+    implements the OpenAI chat completions API. Pass GROQ_BASE_URL or
+    GEMINI_BASE_URL as base_url, or supply your own.
+    """
 
     def __init__(
         self,
         api_key: str,
-        model: str = "gemini-2.0-flash",
+        base_url: str,
+        model: str,
         client: httpx.Client | None = None,
     ) -> None:
         self._model = model
         self._client = client or httpx.Client(
-            base_url=self._BASE_URL,
+            base_url=base_url,
             headers={"Authorization": f"Bearer {api_key}"},
         )
 

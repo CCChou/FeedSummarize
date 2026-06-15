@@ -2,7 +2,10 @@ import os
 
 from feed_summarize.adapters.article_source.miniflux import MinifluxArticleSource
 from feed_summarize.adapters.publisher.slack import SlackPublisher
-from feed_summarize.adapters.summarizer._client import GeminiClient
+from feed_summarize.adapters.summarizer._client import (
+    GROQ_BASE_URL,
+    OpenAICompatibleClient,
+)
 from feed_summarize.adapters.summarizer.llm import LLMSummarizer
 from feed_summarize.use_cases.summarize import SummarizeUseCase
 
@@ -18,11 +21,13 @@ def main() -> None:
     article_source = MinifluxArticleSource(
         base_url=_require_env("MINIFLUX_BASE_URL"),
         api_key=_require_env("MINIFLUX_API_KEY"),
+        verify_ssl=os.environ.get("MINIFLUX_VERIFY_SSL", "true").lower() != "false",
     )
 
-    llm_client = GeminiClient(
-        api_key=_require_env("GEMINI_API_KEY"),
-        model=os.environ.get("GEMINI_MODEL", "gemini-2.0-flash"),
+    llm_client = OpenAICompatibleClient(
+        api_key=_require_env("LLM_API_KEY"),
+        base_url=os.environ.get("LLM_BASE_URL", GROQ_BASE_URL),
+        model=os.environ.get("LLM_MODEL", "llama-3.3-70b-versatile"),
     )
 
     publisher = SlackPublisher(
