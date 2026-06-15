@@ -1,40 +1,54 @@
-news-summarizer/
+# Project Layout
+
+This document describes the folder structure and the responsibility of each
+layer. File-level design decisions live in `docs/architecture.md`.
+
+## Directory Structure
+
+```
+FeedSummarize/
 ├── CLAUDE.md
 ├── pyproject.toml
-├── docs/
-│   ├── project-layout.md     # this file
-│   ├── architecture.md       # component design, data flow, ports
-│   ├── conventions.md        # naming, typing, error handling, testing
-│   └── adr/                  # architecture decision records
-├── deploy/
-│   ├── docker-compose.yml    # external services (e.g. Miniflux)
-│   └── .env.example           # config template for deploy/docker-compose.yml
+├── docs/                  # design documents and ADRs
+│   └── adr/               # architecture decision records
+├── deploy/                # deployment config (docker-compose, env templates)
 ├── src/
-│   └── news_summarizer/
-│       ├── __init__.py
-│       ├── domain/
-│       │   ├── __init__.py    # exports: Article, Summary, ArticleSource,
-│       │   │                  # Summarizer, Publisher
-│       │   ├── entities.py    # Article, Summary (dataclasses)
-│       │   └── ports.py        # ArticleSource, Summarizer, Publisher (ABCs)
-│       ├── use_cases/
-│       │   ├── __init__.py     # exports: SummarizeUseCase
-│       │   └── summarize.py    # SummarizeUseCase
-│       ├── adapters/
+│   └── feed_summarize/
+│       ├── domain/        # entities, value objects, and port interfaces
+│       ├── use_cases/     # application orchestration logic
+│       ├── adapters/      # external integrations
 │       │   ├── article_source/
-│       │   │   ├── __init__.py # exports: MinifluxArticleSource
-│       │   │   └── miniflux.py
 │       │   ├── summarizer/
-│       │   │   ├── __init__.py # exports: LLMSummarizer
-│       │   │   └── llm.py
 │       │   └── publisher/
-│       │       ├── __init__.py # exports: SlackPublisher, MailPublisher,
-│       │       │               # LinePublisher
-│       │       ├── slack.py
-│       │       ├── mail.py
-│       │       └── line.py
-│       └── main.py             # composition root: wiring + entry point
+│       └── main.py        # composition root: wiring and entry point
 └── tests/
     ├── domain/
     ├── use_cases/
     └── adapters/
+```
+
+## Layer Responsibilities
+
+### `domain/`
+The core of the application. Must not import any third-party package.
+Contains:
+- **Entities** — domain objects with identity and behavior
+- **Value objects** — immutable data with no identity
+- **Interfaces (ports)** — abstract contracts that adapters must satisfy
+
+### `use_cases/`
+Application orchestration. Depends only on `domain/`. Contains one use case
+per user-facing operation. No business logic — that belongs in `domain/`.
+
+### `adapters/`
+Concrete implementations of domain ports. Each subdirectory corresponds to
+one port. Adapters may import third-party packages and must translate
+third-party exceptions before they reach `use_cases/`.
+
+### `tests/`
+Mirrors the `src/` structure. Each layer has its own test directory.
+See `docs/conventions.md` for testing rules per layer.
+
+### `deploy/`
+Infrastructure config for running external services locally (e.g. Miniflux).
+Not part of the application source.
