@@ -31,6 +31,7 @@ class OpenAICompatibleClient:
         self._client = client or httpx.Client(
             base_url=base_url,
             headers={"Authorization": f"Bearer {api_key}"},
+            timeout=60.0,
         )
 
     def complete(self, prompt: str) -> str:

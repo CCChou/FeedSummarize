@@ -21,6 +21,7 @@ def main() -> None:
     article_source = MinifluxArticleSource(
         base_url=_require_env("MINIFLUX_BASE_URL"),
         api_key=_require_env("MINIFLUX_API_KEY"),
+        max_articles=int(os.environ.get("MINIFLUX_MAX_ARTICLES", "30")),
         verify_ssl=os.environ.get("MINIFLUX_VERIFY_SSL", "true").lower() != "false",
     )
 

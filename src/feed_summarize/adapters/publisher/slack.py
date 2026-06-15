@@ -5,12 +5,8 @@ from feed_summarize.domain.summary import Summary
 
 
 def _build_payload(summaries: list[Summary]) -> dict:
-    blocks = []
-    for s in summaries:
-        text = f"*<{s.url}|{s.title}>*\n{s.summary}"
-        blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": text}})
-        blocks.append({"type": "divider"})
-    return {"blocks": blocks}
+    entries = "\n\n".join(f"*<{s.url}|{s.title}>*\n{s.summary}" for s in summaries)
+    return {"text": entries}
 
 
 class SlackPublisher(Publisher):

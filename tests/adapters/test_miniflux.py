@@ -50,7 +50,9 @@ class TestFetchUnread:
         client = mock_client_returning([])
         make_source(client).fetch_unread()
 
-        client.get.assert_called_once_with("/v1/entries", params={"status": "unread"})
+        client.get.assert_called_once_with(
+            "/v1/entries", params={"status": "unread", "limit": 30}
+        )
 
     def test_returns_empty_list_when_no_entries(self):
         client = mock_client_returning([])
