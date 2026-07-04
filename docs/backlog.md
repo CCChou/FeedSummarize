@@ -44,15 +44,11 @@ enforce the limit regardless of source.
 
 ## 3. Prompt engineering
 
-**Problem:** The current batch prompt is minimal and produces inconsistent
-results. Improvements to consider:
-- Add a system prompt / persona ("You are a concise news summariser…")
-- Specify language / tone (neutral, bullet points vs. prose)
-- Handle articles in languages other than English
-- Experiment with asking for a one-sentence vs. two-sentence summary per
-  article
-
-**Note:** see item 5 below before deciding where the refined prompt lives.
+**Resolved.** The prompt lives in `domain/summarizer.py` as part of the
+`Summarizer` domain service. It asks the LLM to select the top 5 most
+newsworthy articles, summarize each in 2 sentences, and return title,
+summary, url, and source as JSON. Prompt changes belong in domain, not in
+the adapter.
 
 ---
 
@@ -72,31 +68,16 @@ use a `FakeSummarizer` that returns deterministic output.
 
 ---
 
-## 5. Open design question: does the LLM prompt belong in the domain?
+## 5. Prompt ownership: domain vs adapter
 
-**Context:** `LLMSummarizer` (adapter) currently owns prompt construction.
-The `Summarizer` port (domain) only defines the `summarize()` contract.
+**Decided.** This project is LLM-native — the variation to design for is
+which LLM provider, not LLM vs. something else. Therefore:
 
-**Argument for moving the prompt to domain:**
-- The prompt encodes domain knowledge: what "a good summary" means, how
-  many sentences, what to focus on. This is business logic, not
-  infrastructure.
-- If the prompt lives in the adapter, swapping the LLM provider risks
-  accidentally changing summarisation behaviour (different prompt per
-  adapter).
-
-**Argument for keeping the prompt in the adapter:**
-- Prompts are tightly coupled to LLM-specific constraints (token limits,
-  JSON output format, model quirks). A non-LLM `Summarizer` (e.g.
-  extractive summarisation) would have no use for a prompt at all.
-- Leaking LLM concepts into the domain breaks the rule that domain must
-  not know about third-party technology.
-
-**Possible middle ground:**
-- Define a `SummarizationInstruction` value object in domain (what to
-  summarise, in what style) and let the adapter translate it into a
-  provider-specific prompt. The domain owns the intent; the adapter owns
-  the encoding.
-
-**Decision:** deferred. Revisit when a second `Summarizer` implementation
-is added or when prompt logic grows complex enough to warrant it.
+- **`Summarizer`** is a domain service, not a port. It owns all
+  summarisation business logic: prompt construction, selection rules,
+  response parsing. It is not swappable via dependency injection.
+- **`LLMClient`** is the port. It abstracts the actual API transport.
+  Swapping providers (Groq → Anthropic → Ollama) means only adding a new
+  file under `adapters/llm/` and updating `main.py`.
+- `SummarizationInstruction` is not needed — the summarisation rules are
+  business logic baked into `Summarizer`, just like any other domain rule.

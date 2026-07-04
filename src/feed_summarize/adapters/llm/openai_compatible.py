@@ -1,23 +1,14 @@
-from typing import Protocol
-
 import httpx
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 
 
-class LLMClient(Protocol):
-    """Protocol for a text completion client."""
-
-    def complete(self, prompt: str) -> str: ...
-
-
 class OpenAICompatibleClient:
-    """LLM client for any OpenAI-compatible API endpoint.
+    """Implements LLMClient for any OpenAI-compatible API endpoint.
 
     Works with Groq, Gemini, Together AI, and any other provider that
-    implements the OpenAI chat completions API. Pass GROQ_BASE_URL or
-    GEMINI_BASE_URL as base_url, or supply your own.
+    implements the OpenAI chat completions API.
     """
 
     def __init__(
@@ -34,14 +25,15 @@ class OpenAICompatibleClient:
             timeout=60.0,
         )
 
-    def complete(self, prompt: str) -> str:
+    def complete(self, prompt: str, *, system: str = "") -> str:
+        messages = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": prompt})
         try:
             response = self._client.post(
                 "/chat/completions",
-                json={
-                    "model": self._model,
-                    "messages": [{"role": "user", "content": prompt}],
-                },
+                json={"model": self._model, "messages": messages},
             )
             response.raise_for_status()
             return response.json()["choices"][0]["message"]["content"]

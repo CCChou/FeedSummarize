@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
+from typing import Protocol
 
 from feed_summarize.domain.article import Article
-from feed_summarize.domain.summary import Summary
+from feed_summarize.domain.digest import Digest
 
 
 class ArticleSource(ABC):
@@ -11,15 +12,15 @@ class ArticleSource(ABC):
     def fetch_unread(self) -> list[Article]: ...
 
 
-class Summarizer(ABC):
-    """Port for summarizing a list of articles into summaries."""
+class LLMClient(Protocol):
+    """Port for sending a prompt to an LLM and returning the text response.
+    This is the swappable boundary for LLM providers."""
 
-    @abstractmethod
-    def summarize(self, articles: list[Article]) -> list[Summary]: ...
+    def complete(self, prompt: str, *, system: str = "") -> str: ...
 
 
 class Publisher(ABC):
-    """Port for publishing summaries to a notification channel."""
+    """Port for publishing a digest to a notification channel."""
 
     @abstractmethod
-    def publish(self, summaries: list[Summary]) -> None: ...
+    def publish(self, digest: Digest) -> None: ...

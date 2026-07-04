@@ -1,5 +1,6 @@
-from feed_summarize.domain.interfaces import ArticleSource, Publisher, Summarizer
+from feed_summarize.domain.interfaces import ArticleSource, Publisher
 from feed_summarize.domain.summarization_service import SummarizationService
+from feed_summarize.domain.summarizer import Summarizer
 
 
 class SummarizeUseCase:
@@ -19,5 +20,5 @@ class SummarizeUseCase:
     def execute(self) -> None:
         articles = self._article_source.fetch_unread()
         to_summarize = self._summarization_service.filter_summarizable(articles)
-        summaries = self._summarizer.summarize(to_summarize)
-        self._publisher.publish(summaries)
+        digest = self._summarizer.summarize(to_summarize)
+        self._publisher.publish(digest)

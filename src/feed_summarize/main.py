@@ -1,12 +1,12 @@
 import os
 
 from feed_summarize.adapters.article_source.miniflux import MinifluxArticleSource
-from feed_summarize.adapters.publisher.slack import SlackPublisher
-from feed_summarize.adapters.summarizer._client import (
+from feed_summarize.adapters.llm.openai_compatible import (
     GROQ_BASE_URL,
     OpenAICompatibleClient,
 )
-from feed_summarize.adapters.summarizer.llm import LLMSummarizer
+from feed_summarize.adapters.publisher.slack import SlackPublisher
+from feed_summarize.domain.summarizer import Summarizer
 from feed_summarize.use_cases.summarize import SummarizeUseCase
 
 
@@ -37,7 +37,7 @@ def main() -> None:
 
     SummarizeUseCase(
         article_source=article_source,
-        summarizer=LLMSummarizer(client=llm_client),
+        summarizer=Summarizer(client=llm_client),
         publisher=publisher,
     ).execute()
 

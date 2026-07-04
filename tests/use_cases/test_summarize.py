@@ -1,18 +1,39 @@
+import json
 from datetime import datetime
 
 from feed_summarize.domain.article import Article
-from feed_summarize.domain.interfaces import ArticleSource, Publisher, Summarizer
-from feed_summarize.domain.summary import Summary
+from feed_summarize.domain.digest import Digest
+from feed_summarize.domain.interfaces import ArticleSource, Publisher
+from feed_summarize.domain.summarizer import Summarizer
 from feed_summarize.use_cases.summarize import SummarizeUseCase
 
 
-def make_article(content: str, title: str = "Title") -> Article:
+def make_article(content: str, title: str = "Title", source: str = "Feed") -> Article:
     return Article(
         title=title,
         content=content,
         url="https://example.com",
         published_at=datetime(2026, 6, 15, 9, 0, 0),
-        source="Feed",
+        source=source,
+    )
+
+
+def make_digest_response(articles: list[Article]) -> str:
+    key_points = [
+        {
+            "title": a.title,
+            "description": "summary",
+            "sources": [f"{a.source}|{a.title}|{a.url}"],
+        }
+        for a in articles
+    ]
+    return json.dumps(
+        {
+            "overall_summary": "Overview.",
+            "key_points": key_points,
+            "watch_worthy": "Watch.",
+        },
+        ensure_ascii=False,
     )
 
 
@@ -24,51 +45,65 @@ class FakeArticleSource(ArticleSource):
         return self._articles
 
 
-class FakeSummarizer(Summarizer):
-    def __init__(self):
-        self.received: list[Article] = []
+class FakeLLMClient:
+    def __init__(self, articles: list[Article]):
+        self._response = make_digest_response(articles)
 
-    def summarize(self, articles: list[Article]) -> list[Summary]:
-        self.received = articles
-        return [Summary(title=a.title, summary="summary", url=a.url) for a in articles]
+    def complete(self, prompt: str, *, system: str = "") -> str:
+        return self._response
 
 
 class FakePublisher(Publisher):
     def __init__(self):
-        self.received: list[Summary] = []
+        self.received: Digest | None = None
 
-    def publish(self, summaries: list[Summary]) -> None:
-        self.received = summaries
+    def publish(self, digest: Digest) -> None:
+        self.received = digest
+
+
+def make_use_case(articles: list[Article]) -> tuple[SummarizeUseCase, FakePublisher]:
+    publisher = FakePublisher()
+    use_case = SummarizeUseCase(
+        article_source=FakeArticleSource(articles),
+        summarizer=Summarizer(client=FakeLLMClient(articles)),
+        publisher=publisher,
+    )
+    return use_case, publisher
 
 
 class TestSummarizeUseCase:
-    def test_full_flow_publishes_summaries(self):
-        article = make_article("Good content.")
-        source = FakeArticleSource([article])
-        summarizer = FakeSummarizer()
-        publisher = FakePublisher()
+    def test_full_flow_publishes_digest(self):
+        article = make_article("Good content.", title="AI News")
+        use_case, publisher = make_use_case([article])
 
-        SummarizeUseCase(source, summarizer, publisher).execute()
+        use_case.execute()
 
-        assert len(publisher.received) == 1
-        assert publisher.received[0].title == "Title"
+        assert isinstance(publisher.received, Digest)
+        assert len(publisher.received.key_points) == 1
+        assert publisher.received.key_points[0].title == "AI News"
 
     def test_filters_unsummarizable_articles_before_summarizer(self):
         good = make_article("Good content.", title="Good")
         empty = make_article("", title="Empty")
-        source = FakeArticleSource([good, empty])
-        summarizer = FakeSummarizer()
         publisher = FakePublisher()
 
-        SummarizeUseCase(source, summarizer, publisher).execute()
+        use_case = SummarizeUseCase(
+            article_source=FakeArticleSource([good, empty]),
+            summarizer=Summarizer(client=FakeLLMClient([good])),
+            publisher=publisher,
+        )
+        use_case.execute()
 
-        assert summarizer.received == [good]
+        assert publisher.received is not None
+        titles = [kp.title for kp in publisher.received.key_points]
+        assert "Good" in titles
+        assert "Empty" not in titles
 
-    def test_no_qualifying_articles_publishes_nothing(self):
-        source = FakeArticleSource([make_article("")])
-        summarizer = FakeSummarizer()
-        publisher = FakePublisher()
+    def test_no_qualifying_articles_publishes_empty_digest(self):
+        use_case, publisher = make_use_case([])
 
-        SummarizeUseCase(source, summarizer, publisher).execute()
+        use_case.execute()
 
-        assert publisher.received == []
+        assert isinstance(publisher.received, Digest)
+        assert publisher.received.overall_summary == ""
+        assert publisher.received.key_points == ()

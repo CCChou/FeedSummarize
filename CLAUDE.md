@@ -29,13 +29,17 @@ Clean Architecture / Hexagonal Architecture. Full details in
 
 - `domain/` and `use_cases/` MUST NOT import any third-party package (no LLM
   SDKs, no HTTP clients, no framework code) — standard library only
-- All external dependencies (article sources, LLM, notification channels)
-  must go through a Port (interface) defined in `domain/ports.py`
-  (`ArticleSource`, `Summarizer`, `Publisher`), with concrete
+- External dependencies go through a Port defined in `domain/interfaces.py`;
+  ports are `ArticleSource`, `LLMClient`, and `Publisher`, with concrete
   implementations in `adapters/`
+- `Summarizer` is a **domain service** (`domain/summarizer.py`), not a port
+  — it owns the prompt and all summarisation business logic, and calls
+  `LLMClient` internally
 - Before adding a feature, check whether it fits the
   `ArticleSource -> Summarizer -> Publisher` boundary. If it doesn't, raise
   it in conversation before proceeding.
+- Summarisation logic (prompt text, selection rules, response parsing) must
+  live in `domain/summarizer.py`, never in an adapter
 
 ## TDD Workflow (must follow)
 

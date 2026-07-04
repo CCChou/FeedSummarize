@@ -14,11 +14,11 @@ FeedSummarize/
 ├── deploy/                # deployment config (docker-compose, env templates)
 ├── src/
 │   └── feed_summarize/
-│       ├── domain/        # entities, value objects, and port interfaces
+│       ├── domain/        # entities, value objects, ports, domain services
 │       ├── use_cases/     # application orchestration logic
 │       ├── adapters/      # external integrations
 │       │   ├── article_source/
-│       │   ├── summarizer/
+│       │   ├── llm/
 │       │   └── publisher/
 │       └── main.py        # composition root: wiring and entry point
 └── tests/
@@ -35,6 +35,9 @@ Contains:
 - **Entities** — domain objects with identity and behavior
 - **Value objects** — immutable data with no identity
 - **Interfaces (ports)** — abstract contracts that adapters must satisfy
+  (`ArticleSource`, `LLMClient`, `Publisher`)
+- **Domain services** — business logic that spans entities; `Summarizer`
+  lives here and owns the prompt and summarisation rules
 
 ### `use_cases/`
 Application orchestration. Depends only on `domain/`. Contains one use case
@@ -44,6 +47,9 @@ per user-facing operation. No business logic — that belongs in `domain/`.
 Concrete implementations of domain ports. Each subdirectory corresponds to
 one port. Adapters may import third-party packages and must translate
 third-party exceptions before they reach `use_cases/`.
+- `adapters/article_source/` — implements `ArticleSource`
+- `adapters/llm/` — implements `LLMClient`; one class per provider
+- `adapters/publisher/` — implements `Publisher`
 
 ### `tests/`
 Mirrors the `src/` structure. Each layer has its own test directory.
